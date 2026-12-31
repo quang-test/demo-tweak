@@ -3,6 +3,17 @@
   "description": "Repository JS + JSON tweak cho jinsb (iOS 27.x / arm64e).",
   "packages": [
     {
+      "id": "com.tweakdemo.landscapehud",
+      "name": "LandscapeHUD",
+      "version": "1.0.0",
+      "author": "tweak_demo",
+      "description": "Hiện khung kính lỏng (Liquid Glass) hiển thị giờ và phần trăm pin khi xoay ngang màn hình xem video toàn màn hình (YouTube, Netflix, game...).",
+      "section": "Status Bar",
+      "file": "packages/com.tweakdemo.landscapehud-1.0.0.json",
+      "sha256": "d2d53cb44d0cb50d93b5bf4719be86846c730bb8ac1d94dd67ce504712a5d3c9",
+      "icon": "icons/com.tweakdemo.landscapehud.png"
+    },
+    {
       "id": "com.tweakdemo.visibleisland",
       "name": "VisibleIsland",
       "version": "1.0.0",
