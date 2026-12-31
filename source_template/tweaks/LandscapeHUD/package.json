@@ -1,13 +1,13 @@
 {
   "id": "com.tweakdemo.landscapehud",
   "name": "LandscapeHUD",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "author": "tweak_demo",
   "section": "Status Bar",
   "description": "Hiện khung kính lỏng (Liquid Glass) hiển thị giờ và phần trăm pin khi xoay ngang màn hình xem video toàn màn hình (YouTube, Netflix, game...).",
   "prefs": [
     { "key": "enabled", "title": "Bật khung giờ & pin khi xoay ngang", "kind": "switch", "default": true },
-    { "key": "onlyYouTube", "title": "Chỉ hiện trong YouTube", "kind": "switch", "default": false },
+    { "key": "alwaysShow", "title": "Luôn hiện (kể cả màn dọc - để test)", "kind": "switch", "default": false },
     { "key": "showBattery", "title": "Hiện phần trăm pin", "kind": "switch", "default": true },
     { "key": "showSeconds", "title": "Hiện giây (HH:mm:ss)", "kind": "switch", "default": false },
     { "key": "use24h", "title": "Định dạng 24 giờ", "kind": "switch", "default": true },
@@ -17,6 +17,6 @@
     { "key": "glassOpacity", "title": "Độ đậm khung kính", "kind": "slider", "default": 0.92, "min": 0.3, "max": 1.0, "step": 0.05 },
     { "key": "fontSize", "title": "Cỡ chữ (pt)", "kind": "slider", "default": 13, "min": 10, "max": 20, "step": 1 },
     { "key": "pillHeight", "title": "Chiều cao khung (pt)", "kind": "slider", "default": 28, "min": 22, "max": 42, "step": 2 },
-    { "kind": "note", "title": "Dùng UIGlassEffect (Liquid Glass) gốc của iOS 27 với fallback UIBlurEffect. Không chạm vào cảm ứng video, tự ẩn khi thoát jinsb." }
+    { "kind": "note", "title": "Bản 1.0.2: xoay khung chuẩn theo góc ngang (như ClipLog) và đặt windowLevel = 100000000 (như NetHUD) để nổi lên trên video toàn màn hình." }
   ]
 }

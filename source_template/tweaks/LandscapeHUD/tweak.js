@@ -1,13 +1,13 @@
-// LandscapeHUD for jinsb (iOS 27.x / arm64e)
-// Displays a Liquid Glass floating pill with current time & battery percentage
-// whenever the device is in landscape mode (e.g. fullscreen YouTube).
+// LandscapeHUD 1.0.2 for jinsb (iOS 27.x / arm64e)
+// Shows a Liquid Glass floating pill with current time & battery percentage
+// when holding the phone in landscape (e.g. fullscreen YouTube).
 //
-// Design constraints (SKILL.md):
-// - No hot hooks at all — runs on a lightweight 1s timer only.
-// - No Objective-C blocks passed from JS.
-// - Uses native iOS 27 UIGlassEffect when available, falls back to UIBlurEffect.
-// - Non-interactive overlay (userInteractionEnabled = false) so video controls always work.
-// - Registers whenGone(window, "setHidden:", 1) so SpringBoard hides it if jinsb closes.
+// Uses the exact window/scene/rotation approach from jinsb's own NetHUD & ClipLog:
+// - Scene lookup: windowSceneManager.activeDisplayWindowScene -> SBRootFolderView -> connectedScenes
+// - Window level: 100000000 (same as NetHUD so it stays above fullscreen video)
+// - Rotation: manual frame mapping (clFixed) + CGAffineTransformMakeRotation on the pill
+//   because a UIWindow created in SpringBoard stays in upright portrait coordinates.
+// - No hot hooks; lightweight 1s timer only. Non-interactive (userInteractionEnabled = false).
 
 let active = true;
 let hudWindow = null;
@@ -16,7 +16,9 @@ let hudLabel = null;
 let lastText = "";
 let lastLayoutKey = "";
 let lastVisible = false;
+let lastOrient = -1;
 let batteryReady = false;
+let orientReady = false;
 
 function num(key, fallback) {
   const v = Number(pref(key));
@@ -33,6 +35,15 @@ function safeCall(fn, fallback) {
   } catch (e) {
     log("LandscapeHUD error:", String(e));
     return fallback;
+  }
+}
+
+function hasMethod(obj, sel) {
+  if (!obj) return false;
+  try {
+    return !!obj.respondsToSelector_(sel);
+  } catch (e) {
+    return false;
   }
 }
 
@@ -84,89 +95,139 @@ function buildDisplayText() {
   return b ? `${t}  •  ${b}` : t;
 }
 
-// ---------------- orientation & frontmost app detection ----------------
-
-function hasMethod(obj, sel) {
-  if (!obj) return false;
-  try {
-    return !!obj.respondsToSelector_(sel);
-  } catch (e) {
-    return false;
-  }
-}
+// ---------------- orientation & scene helpers (from jinsb ClipLog / NetHUD) ----------------
 
 function getOrientation() {
   return safeCall(() => {
+    // 1. SpringBoard activeInterfaceOrientation (1=portrait, 2=upsideDown, 3=landscapeRight, 4=landscapeLeft)
     const app = cls("UIApplication")?.sharedApplication();
     if (app && hasMethod(app, "activeInterfaceOrientation")) {
-      const o = Number(app.activeInterfaceOrientation());
-      if (o >= 1 && o <= 4) return o;
+      const ao = Number(app.activeInterfaceOrientation());
+      if (ao === 3 || ao === 4) return ao;
     }
-    return 0;
-  }, 0);
+
+    // 2. Fallback: physical device orientation (works when SpringBoard keeps itself portrait)
+    const UIDevice = cls("UIDevice");
+    if (UIDevice) {
+      const dev = UIDevice.currentDevice();
+      if (dev) {
+        if (!orientReady && hasMethod(dev, "beginGeneratingDeviceOrientationNotifications")) {
+          dev.beginGeneratingDeviceOrientationNotifications();
+          orientReady = true;
+        }
+        if (hasMethod(dev, "orientation")) {
+          const d = Number(dev.orientation());
+          // UIDeviceOrientationLandscapeLeft (3) -> UIInterfaceOrientationLandscapeRight (3)
+          // UIDeviceOrientationLandscapeRight (4) -> UIInterfaceOrientationLandscapeLeft (4)
+          if (d === 3 || d === 4) return d;
+          if (d === 1 || d === 2) return d;
+        }
+      }
+    }
+
+    if (app && hasMethod(app, "activeInterfaceOrientation")) {
+      const ao = Number(app.activeInterfaceOrientation());
+      if (ao >= 1 && ao <= 4) return ao;
+    }
+    return 1;
+  }, 1);
 }
-
-function isLandscape() {
-  const o = getOrientation();
-  if (o === 3 || o === 4) return true;
-  if (o === 1 || o === 2) return false;
-
-  // Fallback: check main screen bounds
-  return safeCall(() => {
-    const screen = cls("UIScreen")?.mainScreen();
-    if (!screen) return false;
-    const b = screen.bounds();
-    return Array.isArray(b) && b.length === 4 && b[2] > b[3];
-  }, false);
-}
-
-function isYouTubeFrontmost() {
-  return safeCall(() => {
-    const app = cls("UIApplication")?.sharedApplication();
-    if (!app || !hasMethod(app, "_accessibilityFrontMostApplication")) return false;
-    const front = app._accessibilityFrontMostApplication();
-    if (!front || !hasMethod(front, "bundleIdentifier")) return false;
-    return String(front.bundleIdentifier()) === "com.google.ios.youtube";
-  }, false);
-}
-
-// ---------------- Liquid Glass HUD creation ----------------
 
 function findActiveScene() {
   return safeCall(() => {
     const app = cls("UIApplication")?.sharedApplication();
-    if (!app || !hasMethod(app, "connectedScenes")) return null;
-    const scenes = app.connectedScenes();
-    if (!scenes || !hasMethod(scenes, "allObjects")) return null;
-    const arr = scenes.allObjects();
-    if (!Array.isArray(arr)) return null;
-    const UIWindowScene = cls("UIWindowScene");
-    for (const s of arr) {
-      if (!s) continue;
-      if (UIWindowScene && hasMethod(s, "isKindOfClass:") && !s.isKindOfClass_(UIWindowScene)) continue;
-      const state = hasMethod(s, "activationState") ? Number(s.activationState()) : -1;
-      if (state === 0) return s; // UISceneActivationStateForegroundActive
+
+    // 1. Same as ClipLog: windowSceneManager -> activeDisplayWindowScene
+    if (app && hasMethod(app, "windowSceneManager")) {
+      const mgr = app.windowSceneManager();
+      if (mgr && hasMethod(mgr, "activeDisplayWindowScene")) {
+        const s = mgr.activeDisplayWindowScene();
+        if (s) return s;
+      }
     }
-    for (const s of arr) {
-      if (s && (!UIWindowScene || (hasMethod(s, "isKindOfClass:") && s.isKindOfClass_(UIWindowScene)))) return s;
+
+    // 2. Same as ClipLog fallback: SBRootFolderView -> window -> windowScene
+    if (cls("SBRootFolderView")) {
+      let any = null;
+      for (const v of views("SBRootFolderView")) {
+        const w = v && hasMethod(v, "window") ? v.window() : null;
+        const s = w && hasMethod(w, "windowScene") ? w.windowScene() : null;
+        if (!s) continue;
+        if (!any) any = s;
+        if (hasMethod(s, "activationState") && Number(s.activationState()) === 0) return s;
+      }
+      if (any) return any;
+    }
+
+    // 3. connectedScenes fallback
+    if (app && hasMethod(app, "connectedScenes")) {
+      const scenes = app.connectedScenes();
+      const arr = scenes && hasMethod(scenes, "allObjects") ? scenes.allObjects() : [];
+      if (Array.isArray(arr)) {
+        const UIWindowScene = cls("UIWindowScene");
+        for (const s of arr) {
+          if (!s) continue;
+          if (UIWindowScene && hasMethod(s, "isKindOfClass:") && !s.isKindOfClass_(UIWindowScene)) continue;
+          if (hasMethod(s, "activationState") && Number(s.activationState()) === 0) return s;
+        }
+        for (const s of arr) {
+          if (s && (!UIWindowScene || (hasMethod(s, "isKindOfClass:") && s.isKindOfClass_(UIWindowScene)))) return s;
+        }
+      }
     }
     return null;
   }, null);
 }
 
+// Convert a rect from interface coordinates (size = screenW x screenH) to upright portrait window coordinates.
+function fixedFrame(rx, ry, rw, rh, screenW, screenH, orient) {
+  let dx = rx + rw / 2 - screenW / 2;
+  let dy = ry + rh / 2 - screenH / 2;
+  let w = rw;
+  let h = rh;
+  let W = screenW;
+  let H = screenH;
+  let x = dx;
+  let y = dy;
+
+  if (orient === 2) {
+    x = -dx;
+    y = -dy;
+  } else if (orient === 3) {
+    x = -dy;
+    y = dx;
+  } else if (orient === 4) {
+    x = dy;
+    y = -dx;
+  }
+
+  if (orient >= 3) {
+    const t1 = w; w = h; h = t1;
+    const t2 = W; W = H; H = t2;
+  }
+
+  return [W / 2 + x - w / 2, H / 2 + y - h / 2, w, h];
+}
+
+function rotationMatrix(orient) {
+  const angle = orient === 2 ? Math.PI : orient === 3 ? Math.PI / 2 : orient === 4 ? -Math.PI / 2 : 0;
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  return [c, s, -s, c, 0, 0];
+}
+
+// ---------------- Liquid Glass HUD creation ----------------
+
 function makeGlassEffect() {
-  // Prefer native iOS 27 Liquid Glass (UIGlassEffect), fallback to UIBlurEffect
   const UIGlassEffect = cls("UIGlassEffect");
-  if (UIGlassEffect) {
+  if (UIGlassEffect && hasMethod(UIGlassEffect, "effectWithStyle:")) {
     try {
-      const fx = UIGlassEffect.effectWithStyle_(0); // regular clear glass
+      const fx = UIGlassEffect.effectWithStyle_(0); // regular Liquid Glass
       if (fx) {
         if (hasMethod(fx, "setInteractive:")) fx.setInteractive_(false);
         return fx;
       }
-    } catch (e) {
-      // Fallback below
-    }
+    } catch (e) {}
   }
   const UIBlurEffect = cls("UIBlurEffect");
   if (UIBlurEffect) {
@@ -190,15 +251,15 @@ function ensureHUD() {
     }
 
     const scene = findActiveScene();
-    let win = null;
-    if (scene) {
-      win = UIWindow.alloc().initWithWindowScene_(scene);
-    } else {
-      win = UIWindow.alloc().initWithFrame_([0, 0, device.width, device.height]);
+    const win = scene
+      ? UIWindow.alloc().initWithWindowScene_(scene)
+      : UIWindow.alloc().initWithFrame_([0, 0, device.width, device.height]);
+    if (!win) {
+      log("LandscapeHUD: failed to create UIWindow");
+      return false;
     }
-    if (!win) return false;
 
-    win.setWindowLevel_(2200);
+    win.setWindowLevel_(100000000.0); // same as NetHUD: above fullscreen video
     win.setUserInteractionEnabled_(false);
     win.setBackgroundColor_(UIColor.clearColor());
     win.setClipsToBounds_(false);
@@ -213,31 +274,28 @@ function ensureHUD() {
 
     pill.setUserInteractionEnabled_(false);
     pill.setClipsToBounds_(true);
-    pill.setBackgroundColor_(UIColor.colorWithWhite_alpha_(0.08, 0.22));
+    pill.setBackgroundColor_(UIColor.colorWithWhite_alpha_(0.08, 0.25));
 
     const layer = pill.layer();
     if (layer) {
       layer.setCornerRadius_(14);
       layer.setBorderWidth_(0.75);
-      const borderColor = UIColor.colorWithWhite_alpha_(1.0, 0.32).CGColor();
+      const borderColor = UIColor.colorWithWhite_alpha_(1.0, 0.35).CGColor();
       if (borderColor) layer.setBorderColor_(borderColor);
     }
 
     const label = UILabel.alloc().initWithFrame_([0, 0, 120, 28]);
     if (!label) return false;
     label.setUserInteractionEnabled_(false);
-    label.setTextAlignment_(1); // NSTextAlignmentCenter
+    label.setTextAlignment_(1);
     label.setTextColor_(UIColor.colorWithWhite_alpha_(1.0, 0.96));
     label.setBackgroundColor_(UIColor.clearColor());
-    const font = UIFont.monospacedDigitSystemFontOfSize_weight_(13, 0.23); // semibold
+    const font = UIFont.monospacedDigitSystemFontOfSize_weight_(13, 0.23);
     if (font) label.setFont_(font);
 
     const content = pill.contentView();
-    if (content) {
-      content.addSubview_(label);
-    } else {
-      pill.addSubview_(label);
-    }
+    if (content) content.addSubview_(label);
+    else pill.addSubview_(label);
 
     win.addSubview_(pill);
 
@@ -247,16 +305,18 @@ function ensureHUD() {
     lastText = "";
     lastLayoutKey = "";
     lastVisible = false;
+    log("LandscapeHUD: HUD ready (scene=" + (scene ? "ok" : "none") + ", glass=" + (effect ? "ok" : "none") + ")");
     return true;
   }, false);
 }
 
-function updateLayoutAndText(text) {
+function updateLayoutAndText(text, orient) {
   safeCall(() => {
-    const screen = cls("UIScreen")?.mainScreen();
-    const b = screen ? screen.bounds() : [0, 0, device.height, device.width];
-    const screenW = Math.max(b[2], b[3]); // landscape width
-    const screenH = Math.min(b[2], b[3]); // landscape height
+    const portraitW = Math.min(device.width, device.height);
+    const portraitH = Math.max(device.width, device.height);
+    const isLand = orient === 3 || orient === 4;
+    const screenW = isLand ? portraitH : portraitW;
+    const screenH = isLand ? portraitW : portraitH;
 
     const pos = String(pref("position") || "Góc trên phải");
     const ox = clamp(num("offsetX", 16), 0, 120);
@@ -265,9 +325,7 @@ function updateLayoutAndText(text) {
     const pillH = clamp(num("pillHeight", 28), 22, 42);
     const opacity = clamp(num("glassOpacity", 0.92), 0.3, 1.0);
 
-    // Estimate width cleanly without extra text-measurement bridge calls
-    const charW = fontSize * 0.62;
-    const pillW = Math.round(Math.max(76, text.length * charW + 24));
+    const pillW = Math.round(Math.max(76, text.length * fontSize * 0.62 + 26));
 
     let x = screenW - pillW - ox;
     if (pos === "Góc trên trái") {
@@ -277,7 +335,8 @@ function updateLayoutAndText(text) {
     }
     const y = oy;
 
-    const layoutKey = `${screenW}x${screenH}|${x},${y},${pillW}x${pillH}|${fontSize}|${opacity}`;
+    const winFrame = fixedFrame(x, y, pillW, pillH, screenW, screenH, orient);
+    const layoutKey = `${orient}|${winFrame.map(v => Math.round(v)).join(",")}|${pillW}x${pillH}|${fontSize}|${opacity}`;
 
     if (text !== lastText) {
       hudLabel.setText_(text);
@@ -291,10 +350,16 @@ function updateLayoutAndText(text) {
         if (font) hudLabel.setFont_(font);
       }
 
-      hudWindow.setFrame_([x, y, pillW, pillH]);
-      hudPill.setFrame_([0, 0, pillW, pillH]);
-      hudLabel.setFrame_([0, 0, pillW, pillH]);
+      hudWindow.setFrame_(winFrame);
+
+      // Reset transform before updating bounds/center, then rotate to match interface orientation
+      hudPill.setTransform_([1, 0, 0, 1, 0, 0]);
+      hudPill.setBounds_([0, 0, pillW, pillH]);
+      hudPill.setCenter_(isLand ? [pillH / 2, pillW / 2] : [pillW / 2, pillH / 2]);
+      hudPill.setTransform_(rotationMatrix(orient));
       hudPill.setAlpha_(opacity);
+
+      hudLabel.setFrame_([0, 0, pillW, pillH]);
 
       const layer = hudPill.layer();
       if (layer) layer.setCornerRadius_(pillH / 2);
@@ -312,11 +377,19 @@ function setVisible(show) {
 }
 
 function tick() {
-  const shouldShow =
-    active &&
-    !!pref("enabled") &&
-    isLandscape() &&
-    (!pref("onlyYouTube") || isYouTubeFrontmost());
+  if (!active || !pref("enabled")) {
+    setVisible(false);
+    return;
+  }
+
+  const orient = getOrientation();
+  const isLand = orient === 3 || orient === 4;
+  const shouldShow = isLand || !!pref("alwaysShow");
+
+  if (orient !== lastOrient) {
+    lastOrient = orient;
+    log("LandscapeHUD: orient=" + orient + " show=" + shouldShow);
+  }
 
   if (!shouldShow) {
     setVisible(false);
@@ -324,13 +397,13 @@ function tick() {
   }
 
   if (!ensureHUD()) return;
-  updateLayoutAndText(buildDisplayText());
+  updateLayoutAndText(buildDisplayText(), orient);
   setVisible(true);
 }
 
 // ---------------- lifecycle ----------------
 
-log("LandscapeHUD loaded on", device.model, "iOS", device.system);
+log("LandscapeHUD 1.0.2 loaded on", device.model, "iOS", device.system);
 tick();
 onPrefs(() => {
   lastLayoutKey = "";
