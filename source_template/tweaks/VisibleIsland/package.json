@@ -1,0 +1,35 @@
+{
+  "id": "com.tweakdemo.visibleisland",
+  "name": "VisibleIsland",
+  "version": "1.0.0",
+  "author": "Ported for jinsb (original by ethxnn88)",
+  "section": "Dynamic Island",
+  "description": "Tùy chỉnh vị trí, scale, màu nền, độ trong suốt, viền Dynamic Island và đẩy banner thông báo xuống dưới.",
+  "prefs": [
+    { "key": "fixEnabled", "title": "Tự động fix vị trí dưới tai thỏ", "kind": "switch", "default": true },
+    { "key": "posEnabled", "title": "Tùy chỉnh vị trí X/Y thủ công", "kind": "switch", "default": false },
+    { "key": "xPos", "title": "Vị trí X (pt)", "kind": "slider", "default": 0, "min": -100, "max": 100, "step": 0.5 },
+    { "key": "yPos", "title": "Vị trí Y (pt)", "kind": "slider", "default": 20.5, "min": -40, "max": 120, "step": 0.5 },
+
+    { "key": "scaleEnabled", "title": "Thay đổi kích thước (Scale)", "kind": "switch", "default": false },
+    { "key": "scale", "title": "Tỉ lệ scale", "kind": "slider", "default": 1.0, "min": 0.5, "max": 1.5, "step": 0.05 },
+
+    { "key": "hideEnabled", "title": "Ẩn lớp GainMap của Island", "kind": "switch", "default": false },
+
+    { "key": "colorEnabled", "title": "Đổi màu nền Island", "kind": "switch", "default": false },
+    { "key": "red", "title": "Đỏ (R)", "kind": "slider", "default": 0.0, "min": 0, "max": 1, "step": 0.05 },
+    { "key": "green", "title": "Xanh lá (G)", "kind": "slider", "default": 0.0, "min": 0, "max": 1, "step": 0.05 },
+    { "key": "blue", "title": "Xanh dương (B)", "kind": "slider", "default": 0.0, "min": 0, "max": 1, "step": 0.05 },
+    { "key": "alpha", "title": "Độ mờ (Alpha)", "kind": "slider", "default": 1.0, "min": 0.1, "max": 1, "step": 0.05 },
+
+    { "key": "transEnabled", "title": "Áp dụng độ mờ lên Island", "kind": "switch", "default": false },
+    { "key": "lineDisabled", "title": "Ẩn đường viền (outline) Island", "kind": "switch", "default": false },
+
+    { "key": "notificationFix", "title": "Tự động đẩy banner thông báo", "kind": "switch", "default": false },
+    { "key": "notEnabled", "title": "Tùy chỉnh vị trí banner thủ công", "kind": "switch", "default": false },
+    { "key": "xNot", "title": "Banner X (pt)", "kind": "slider", "default": 0, "min": -50, "max": 50, "step": 1 },
+    { "key": "yNot", "title": "Banner Y (pt)", "kind": "slider", "default": 40, "min": 0, "max": 120, "step": 1 },
+
+    { "kind": "note", "title": "Port từ ethxnn88/VisibleIsland sang JS cho jinsb (iOS 27.x / arm64e). Tự khôi phục trạng thái ẩn khi thoát jinsb." }
+  ]
+}

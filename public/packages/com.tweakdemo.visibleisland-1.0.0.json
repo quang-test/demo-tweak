@@ -1,0 +1,150 @@
+{
+  "id": "com.tweakdemo.visibleisland",
+  "name": "VisibleIsland",
+  "version": "1.0.0",
+  "author": "Ported for jinsb (original by ethxnn88)",
+  "description": "Tùy chỉnh vị trí, scale, màu nền, độ trong suốt, viền Dynamic Island và đẩy banner thông báo xuống dưới.",
+  "section": "Dynamic Island",
+  "prefs": [
+    {
+      "key": "fixEnabled",
+      "title": "Tự động fix vị trí dưới tai thỏ",
+      "kind": "switch",
+      "default": true
+    },
+    {
+      "key": "posEnabled",
+      "title": "Tùy chỉnh vị trí X/Y thủ công",
+      "kind": "switch",
+      "default": false
+    },
+    {
+      "key": "xPos",
+      "title": "Vị trí X (pt)",
+      "kind": "slider",
+      "default": 0,
+      "min": -100,
+      "max": 100,
+      "step": 0.5
+    },
+    {
+      "key": "yPos",
+      "title": "Vị trí Y (pt)",
+      "kind": "slider",
+      "default": 20.5,
+      "min": -40,
+      "max": 120,
+      "step": 0.5
+    },
+    {
+      "key": "scaleEnabled",
+      "title": "Thay đổi kích thước (Scale)",
+      "kind": "switch",
+      "default": false
+    },
+    {
+      "key": "scale",
+      "title": "Tỉ lệ scale",
+      "kind": "slider",
+      "default": 1.0,
+      "min": 0.5,
+      "max": 1.5,
+      "step": 0.05
+    },
+    {
+      "key": "hideEnabled",
+      "title": "Ẩn lớp GainMap của Island",
+      "kind": "switch",
+      "default": false
+    },
+    {
+      "key": "colorEnabled",
+      "title": "Đổi màu nền Island",
+      "kind": "switch",
+      "default": false
+    },
+    {
+      "key": "red",
+      "title": "Đỏ (R)",
+      "kind": "slider",
+      "default": 0.0,
+      "min": 0,
+      "max": 1,
+      "step": 0.05
+    },
+    {
+      "key": "green",
+      "title": "Xanh lá (G)",
+      "kind": "slider",
+      "default": 0.0,
+      "min": 0,
+      "max": 1,
+      "step": 0.05
+    },
+    {
+      "key": "blue",
+      "title": "Xanh dương (B)",
+      "kind": "slider",
+      "default": 0.0,
+      "min": 0,
+      "max": 1,
+      "step": 0.05
+    },
+    {
+      "key": "alpha",
+      "title": "Độ mờ (Alpha)",
+      "kind": "slider",
+      "default": 1.0,
+      "min": 0.1,
+      "max": 1,
+      "step": 0.05
+    },
+    {
+      "key": "transEnabled",
+      "title": "Áp dụng độ mờ lên Island",
+      "kind": "switch",
+      "default": false
+    },
+    {
+      "key": "lineDisabled",
+      "title": "Ẩn đường viền (outline) Island",
+      "kind": "switch",
+      "default": false
+    },
+    {
+      "key": "notificationFix",
+      "title": "Tự động đẩy banner thông báo",
+      "kind": "switch",
+      "default": false
+    },
+    {
+      "key": "notEnabled",
+      "title": "Tùy chỉnh vị trí banner thủ công",
+      "kind": "switch",
+      "default": false
+    },
+    {
+      "key": "xNot",
+      "title": "Banner X (pt)",
+      "kind": "slider",
+      "default": 0,
+      "min": -50,
+      "max": 50,
+      "step": 1
+    },
+    {
+      "key": "yNot",
+      "title": "Banner Y (pt)",
+      "kind": "slider",
+      "default": 40,
+      "min": 0,
+      "max": 120,
+      "step": 1
+    },
+    {
+      "kind": "note",
+      "title": "Port từ ethxnn88/VisibleIsland sang JS cho jinsb (iOS 27.x / arm64e). Tự khôi phục trạng thái ẩn khi thoát jinsb."
+    }
+  ],
+  "script": "// VisibleIsland for jinsb (iOS 27.x / arm64e)\n// Ported from ethxnn88/VisibleIsland (Tweak.xm) to jinsb's JS runtime.\n//\n// Notes:\n// - Structs in jinsb are flat arrays: CGRect = [x, y, w, h], CGAffineTransform = [a, b, c, d, tx, ty].\n// - Every private class/selector is checked before hooking or calling for iOS 27 safety.\n// - No Objective-C blocks are passed from JS.\n// - SBFTouchPassThroughView is NOT hooked globally (too hot on main thread); instead we walk\n//   the subviews of SBSystemApertureWindow on apply / refresh timer.\n\nlet active = true;\n\n// Known notch offset table from VisibleIsland (fallback to 22.5 on newer/unknown models)\nconst ISLAND_Y_OFFSETS = {\n  \"iPhone10,3\": 20.5, // iPhone X\n  \"iPhone10,6\": 20.5, // iPhone X\n  \"iPhone11,2\": 20.5, // iPhone XS\n  \"iPhone12,3\": 20.5, // iPhone 11 Pro\n  \"iPhone11,6\": 22.5, // iPhone XS Max\n  \"iPhone12,5\": 22.5, // iPhone 11 Pro Max\n  \"iPhone11,8\": 22.5, // iPhone XR\n  \"iPhone12,1\": 22.5, // iPhone 11\n  \"iPhone13,1\": 19.5, // iPhone 12 mini\n  \"iPhone13,2\": 21.5, // iPhone 12\n  \"iPhone13,3\": 21.5, // iPhone 12 Pro\n  \"iPhone13,4\": 22.3, // iPhone 12 Pro Max\n  \"iPhone14,4\": 22.5, // iPhone 13 mini\n  \"iPhone14,5\": 24.0, // iPhone 13\n  \"iPhone14,2\": 24.0, // iPhone 13 Pro\n  \"iPhone14,3\": 26.0, // iPhone 13 Pro Max\n  \"iPhone14,7\": 24.0, // iPhone 14\n};\n\nconst BANNER_Y_OFFSETS = {\n  \"iPhone10,3\": 35,\n  \"iPhone10,6\": 35,\n  \"iPhone11,2\": 35,\n  \"iPhone12,3\": 35,\n  \"iPhone11,6\": 37,\n  \"iPhone12,5\": 37,\n  \"iPhone11,8\": 37,\n  \"iPhone12,1\": 37,\n  \"iPhone13,1\": 33,\n  \"iPhone13,2\": 35,\n  \"iPhone13,3\": 35,\n  \"iPhone13,4\": 38,\n  \"iPhone14,4\": 38,\n  \"iPhone14,5\": 40,\n  \"iPhone14,2\": 40,\n  \"iPhone14,3\": 42,\n  \"iPhone14,7\": 40,\n};\n\nfunction num(key, fallback) {\n  const v = Number(pref(key));\n  return Number.isFinite(v) ? v : fallback;\n}\n\nfunction clamp(v, min, max) {\n  return Math.max(min, Math.min(max, v));\n}\n\nfunction hasClass(name) {\n  return !!cls(name);\n}\n\nfunction defaultIslandY() {\n  return ISLAND_Y_OFFSETS[device.model] ?? 22.5;\n}\n\nfunction defaultBannerY() {\n  return BANNER_Y_OFFSETS[device.model] ?? 38;\n}\n\nfunction safeCall(fn) {\n  try {\n    fn();\n  } catch (e) {\n    log(\"VisibleIsland error:\", String(e));\n  }\n}\n\n// ---------------- core view mutators ----------------\n\nfunction applyWindow(win, on) {\n  if (!win) return;\n  const fixEnabled = on && !!pref(\"fixEnabled\");\n  const posEnabled = on && !!pref(\"posEnabled\");\n  const scaleEnabled = on && !!pref(\"scaleEnabled\");\n  const scale = clamp(num(\"scale\", 1.0), 0.5, 1.5);\n  const xPos = num(\"xPos\", 0);\n  const yPos = num(\"yPos\", defaultIslandY());\n\n  if (scaleEnabled) {\n    win.setTransform_([scale, 0, 0, scale, 0, 0]);\n  } else {\n    win.setTransform_([1, 0, 0, 1, 0, 0]);\n  }\n\n  const frame = win.frame();\n  if (!Array.isArray(frame) || frame.length !== 4) return;\n  let [x, y, w, h] = frame;\n\n  if (scaleEnabled && fixEnabled) {\n    y = defaultIslandY() / scale;\n  } else if (scaleEnabled && posEnabled) {\n    y = yPos / scale;\n    if (xPos !== 0) x = xPos / scale;\n  } else if (fixEnabled) {\n    y = defaultIslandY();\n  } else if (posEnabled) {\n    x = xPos;\n    y = yPos;\n  } else if (!on) {\n    x = 0;\n    y = 0;\n  }\n\n  if (x !== frame[0] || y !== frame[1]) {\n    win.setFrame_([x, y, w, h]);\n  }\n}\n\nfunction applyCurtain(view, on) {\n  if (!view) return;\n  const shouldHide = on && (!!pref(\"fixEnabled\") || !!pref(\"posEnabled\"));\n  whenGone(view, \"setHidden:\", 0);\n  if (view.isHidden() !== shouldHide) {\n    view.setHidden_(shouldHide);\n  }\n}\n\nfunction applyGainMap(view, on) {\n  if (!view) return;\n  const shouldHide = on && !!pref(\"hideEnabled\");\n  whenGone(view, \"setHidden:\", 0);\n  if (view.isHidden() !== shouldHide) {\n    view.setHidden_(shouldHide);\n  }\n}\n\nfunction applyContentColor(view, on) {\n  if (!view) return;\n  const colorEnabled = on && !!pref(\"colorEnabled\");\n  if (!colorEnabled) {\n    if (view.backgroundColor()) {\n      view.setBackgroundColor_(null);\n    }\n    return;\n  }\n  const UIColor = cls(\"UIColor\");\n  if (!UIColor) return;\n  const r = clamp(num(\"red\", 0), 0, 1);\n  const g = clamp(num(\"green\", 0), 0, 1);\n  const b = clamp(num(\"blue\", 0), 0, 1);\n  const a = clamp(num(\"alpha\", 1), 0.1, 1);\n  const color = UIColor.colorWithRed_green_blue_alpha_(r, g, b, a);\n  if (color) view.setBackgroundColor_(color);\n}\n\n// Safer alternative to hooking SBFTouchPassThroughView.layoutSubviews globally:\n// walk subviews inside SBSystemApertureWindow only.\nfunction walkAperturePassThrough(root, depth, on) {\n  if (!root || depth > 6) return;\n  const subviews = root.subviews();\n  if (!Array.isArray(subviews)) return;\n\n  const transEnabled = on && !!pref(\"transEnabled\");\n  const lineDisabled = on && !!pref(\"lineDisabled\");\n  const alpha = clamp(num(\"alpha\", 1), 0.1, 1);\n\n  if (String(root.class()) === \"SBFTouchPassThroughView\" && subviews.length === 4) {\n    const lineView = subviews[1];\n    const targetSubview = subviews[2];\n    if (lineView) {\n      whenGone(lineView, \"setHidden:\", 0);\n      if (lineDisabled && !lineView.isUserInteractionEnabled()) {\n        if (!lineView.isHidden()) lineView.setHidden_(true);\n      } else if (!lineDisabled && lineView.isHidden()) {\n        lineView.setHidden_(false);\n      }\n    }\n    if (targetSubview && !targetSubview.isUserInteractionEnabled()) {\n      const desired = transEnabled ? alpha : 1.0;\n      if (Math.abs(targetSubview.alpha() - desired) > 0.01) {\n        targetSubview.setAlpha_(desired);\n      }\n    }\n    return;\n  }\n\n  for (const child of subviews) {\n    walkAperturePassThrough(child, depth + 1, on);\n  }\n}\n\nfunction adjustBannerFrame(frame, on) {\n  if (!Array.isArray(frame) || frame.length !== 4) return frame;\n  const notificationFix = on && !!pref(\"notificationFix\");\n  const notEnabled = on && !!pref(\"notEnabled\");\n  if (!notificationFix && !notEnabled) return frame;\n\n  const w = frame[2] > 0 ? frame[2] : device.width;\n  const h = frame[3] > 0 ? frame[3] : device.height;\n  if (notificationFix) {\n    return [0, defaultBannerY(), w, h];\n  }\n  return [num(\"xNot\", 0), num(\"yNot\", 40), w, h];\n}\n\nfunction applyAll(on) {\n  safeCall(() => {\n    if (hasClass(\"SBSystemApertureWindow\")) {\n      for (const win of views(\"SBSystemApertureWindow\")) {\n        applyWindow(win, on);\n        if (on || pref(\"transEnabled\") || pref(\"lineDisabled\")) {\n          walkAperturePassThrough(win, 0, on);\n        }\n      }\n    }\n  });\n\n  safeCall(() => {\n    if (hasClass(\"_SBSystemApertureMagiciansCurtainView\")) {\n      for (const v of views(\"_SBSystemApertureMagiciansCurtainView\")) applyCurtain(v, on);\n    }\n  });\n\n  safeCall(() => {\n    if (hasClass(\"_SBGainMapView\")) {\n      for (const v of views(\"_SBGainMapView\")) applyGainMap(v, on);\n    }\n  });\n\n  safeCall(() => {\n    if (hasClass(\"_SBSystemApertureContainerViewContentView\")) {\n      for (const v of views(\"_SBSystemApertureContainerViewContentView\")) applyContentColor(v, on);\n    }\n  });\n\n  safeCall(() => {\n    if (hasClass(\"SBBannerWindow\")) {\n      for (const w of views(\"SBBannerWindow\")) {\n        const cur = w.frame();\n        const next = adjustBannerFrame(cur, on);\n        if (Array.isArray(cur) && Array.isArray(next) && (cur[0] !== next[0] || cur[1] !== next[1])) {\n          w.setFrame_(next);\n        }\n      }\n    }\n  });\n}\n\n// ---------------- hooks (only installed if class exists on iOS 27) ----------------\n\nif (hasClass(\"SBSystemApertureWindow\")) {\n  hook(\"SBSystemApertureWindow\", \"layoutSubviews\", (self, orig) => {\n    orig();\n    if (!active || !self) return;\n    safeCall(() => applyWindow(self, true));\n  });\n} else {\n  log(\"VisibleIsland: SBSystemApertureWindow not found on iOS\", device.system);\n}\n\nif (hasClass(\"_SBSystemApertureMagiciansCurtainView\")) {\n  hook(\"_SBSystemApertureMagiciansCurtainView\", \"didMoveToWindow\", (self, orig) => {\n    orig();\n    if (!self) return;\n    safeCall(() => applyCurtain(self, active));\n  });\n}\n\nif (hasClass(\"_SBGainMapView\")) {\n  hook(\"_SBGainMapView\", \"didMoveToWindow\", (self, orig) => {\n    orig();\n    if (!self) return;\n    safeCall(() => applyGainMap(self, active));\n  });\n}\n\nif (hasClass(\"_SBSystemApertureContainerViewContentView\")) {\n  hook(\"_SBSystemApertureContainerViewContentView\", \"layoutSubviews\", (self, orig) => {\n    orig();\n    if (!active || !self) return;\n    safeCall(() => applyContentColor(self, true));\n  });\n}\n\nif (hasClass(\"SBBannerWindow\")) {\n  hook(\"SBBannerWindow\", \"frame\", (self, orig) => {\n    const f = orig();\n    if (!active || !self) return f;\n    return adjustBannerFrame(f, true);\n  });\n\n  hook(\"SBBannerWindow\", \"setFrame:\", (self, orig, frame) => {\n    if (!active || !self) {\n      orig(frame);\n      return;\n    }\n    orig(adjustBannerFrame(frame, true));\n  });\n}\n\n// ---------------- lifecycle ----------------\n\nlog(\"VisibleIsland loaded on\", device.model, \"iOS\", device.system);\napplyAll(active);\nonPrefs(() => applyAll(active));\nonSwitch(state => {\n  active = state;\n  applyAll(active);\n});\nevery(3, () => {\n  if (active) applyAll(true);\n});\n"
+}

@@ -1,0 +1,18 @@
+{
+  "name": "jinsb Tweaks Repo",
+  "description": "Repository JS + JSON tweak cho jinsb (iOS 27.x / arm64e).",
+  "packages": [
+    {
+      "id": "com.tweakdemo.visibleisland",
+      "name": "VisibleIsland",
+      "version": "1.0.0",
+      "author": "Ported for jinsb (original by ethxnn88)",
+      "description": "Tùy chỉnh vị trí, scale, màu nền, độ trong suốt, viền Dynamic Island và đẩy banner thông báo xuống dưới.",
+      "section": "Dynamic Island",
+      "file": "packages/com.tweakdemo.visibleisland-1.0.0.json",
+      "sha256": "4354a8c881629e9fd8a113a6128b9651d250fa1be7d58634ecfb98c0fd289c32",
+      "icon": "icons/com.tweakdemo.visibleisland.png"
+    }
+  ],
+  "icon": "icon.png"
+}
