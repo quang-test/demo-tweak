@@ -86,12 +86,20 @@ function buildDisplayText() {
 
 // ---------------- orientation & frontmost app detection ----------------
 
+function hasMethod(obj, sel) {
+  if (!obj) return false;
+  try {
+    return !!obj.respondsToSelector_(sel);
+  } catch (e) {
+    return false;
+  }
+}
+
 function getOrientation() {
   return safeCall(() => {
     const app = cls("UIApplication")?.sharedApplication();
-    if (app) {
-      // activeInterfaceOrientation exists on SpringBoard
-      const o = Number(app.activeInterfaceOrientation ? app.activeInterfaceOrientation() : 0);
+    if (app && hasMethod(app, "activeInterfaceOrientation")) {
+      const o = Number(app.activeInterfaceOrientation());
       if (o >= 1 && o <= 4) return o;
     }
     return 0;
@@ -115,11 +123,10 @@ function isLandscape() {
 function isYouTubeFrontmost() {
   return safeCall(() => {
     const app = cls("UIApplication")?.sharedApplication();
-    if (!app) return false;
-    const front = app._accessibilityFrontMostApplication ? app._accessibilityFrontMostApplication() : null;
-    if (!front) return false;
-    const bid = front.bundleIdentifier ? String(front.bundleIdentifier()) : "";
-    return bid === "com.google.ios.youtube";
+    if (!app || !hasMethod(app, "_accessibilityFrontMostApplication")) return false;
+    const front = app._accessibilityFrontMostApplication();
+    if (!front || !hasMethod(front, "bundleIdentifier")) return false;
+    return String(front.bundleIdentifier()) === "com.google.ios.youtube";
   }, false);
 }
 
@@ -128,20 +135,20 @@ function isYouTubeFrontmost() {
 function findActiveScene() {
   return safeCall(() => {
     const app = cls("UIApplication")?.sharedApplication();
-    if (!app) return null;
-    const scenes = app.connectedScenes ? app.connectedScenes() : null;
-    if (!scenes) return null;
-    const arr = scenes.allObjects ? scenes.allObjects() : [];
+    if (!app || !hasMethod(app, "connectedScenes")) return null;
+    const scenes = app.connectedScenes();
+    if (!scenes || !hasMethod(scenes, "allObjects")) return null;
+    const arr = scenes.allObjects();
     if (!Array.isArray(arr)) return null;
     const UIWindowScene = cls("UIWindowScene");
     for (const s of arr) {
       if (!s) continue;
-      if (UIWindowScene && s.isKindOfClass_ && !s.isKindOfClass_(UIWindowScene)) continue;
-      const state = Number(s.activationState ? s.activationState() : -1);
+      if (UIWindowScene && hasMethod(s, "isKindOfClass:") && !s.isKindOfClass_(UIWindowScene)) continue;
+      const state = hasMethod(s, "activationState") ? Number(s.activationState()) : -1;
       if (state === 0) return s; // UISceneActivationStateForegroundActive
     }
     for (const s of arr) {
-      if (s && (!UIWindowScene || s.isKindOfClass_(UIWindowScene))) return s;
+      if (s && (!UIWindowScene || (hasMethod(s, "isKindOfClass:") && s.isKindOfClass_(UIWindowScene)))) return s;
     }
     return null;
   }, null);
@@ -154,7 +161,7 @@ function makeGlassEffect() {
     try {
       const fx = UIGlassEffect.effectWithStyle_(0); // regular clear glass
       if (fx) {
-        if (fx.setInteractive_) fx.setInteractive_(false);
+        if (hasMethod(fx, "setInteractive:")) fx.setInteractive_(false);
         return fx;
       }
     } catch (e) {

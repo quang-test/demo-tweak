@@ -1,7 +1,7 @@
 {
   "id": "com.tweakdemo.landscapehud",
   "name": "LandscapeHUD",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": "tweak_demo",
   "section": "Status Bar",
   "description": "Hiện khung kính lỏng (Liquid Glass) hiển thị giờ và phần trăm pin khi xoay ngang màn hình xem video toàn màn hình (YouTube, Netflix, game...).",
