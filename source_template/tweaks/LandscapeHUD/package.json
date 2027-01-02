@@ -1,7 +1,7 @@
 {
   "id": "com.tweakdemo.landscapehud",
   "name": "LandscapeHUD",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "author": "tweak_demo",
   "section": "Status Bar",
   "description": "Hiện khung kính lỏng (Liquid Glass) hiển thị giờ và phần trăm pin khi xoay ngang màn hình xem video toàn màn hình (YouTube, Netflix, game...).",
@@ -17,6 +17,6 @@
     { "key": "glassOpacity", "title": "Độ đậm khung kính", "kind": "slider", "default": 0.92, "min": 0.3, "max": 1.0, "step": 0.05 },
     { "key": "fontSize", "title": "Cỡ chữ (pt)", "kind": "slider", "default": 13, "min": 10, "max": 20, "step": 1 },
     { "key": "pillHeight", "title": "Chiều cao khung (pt)", "kind": "slider", "default": 28, "min": 22, "max": 42, "step": 2 },
-    { "kind": "note", "title": "Bản 1.0.2: xoay khung chuẩn theo góc ngang (như ClipLog) và đặt windowLevel = 100000000 (như NetHUD) để nổi lên trên video toàn màn hình." }
+    { "kind": "note", "title": "Bản 1.0.3: bỏ gọi CALayer.setBorderColor: bằng CGColorRef qua bridge để tránh crash/respring SpringBoard ngẫu nhiên khi xoay ngang." }
   ]
 }

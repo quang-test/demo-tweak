@@ -1,4 +1,4 @@
-// LandscapeHUD 1.0.2 for jinsb (iOS 27.x / arm64e)
+// LandscapeHUD 1.0.3 for jinsb (iOS 27.x / arm64e)
 // Shows a Liquid Glass floating pill with current time & battery percentage
 // when holding the phone in landscape (e.g. fullscreen YouTube).
 //
@@ -279,9 +279,6 @@ function ensureHUD() {
     const layer = pill.layer();
     if (layer) {
       layer.setCornerRadius_(14);
-      layer.setBorderWidth_(0.75);
-      const borderColor = UIColor.colorWithWhite_alpha_(1.0, 0.35).CGColor();
-      if (borderColor) layer.setBorderColor_(borderColor);
     }
 
     const label = UILabel.alloc().initWithFrame_([0, 0, 120, 28]);
@@ -403,7 +400,7 @@ function tick() {
 
 // ---------------- lifecycle ----------------
 
-log("LandscapeHUD 1.0.2 loaded on", device.model, "iOS", device.system);
+log("LandscapeHUD 1.0.3 loaded on", device.model, "iOS", device.system);
 tick();
 onPrefs(() => {
   lastLayoutKey = "";
